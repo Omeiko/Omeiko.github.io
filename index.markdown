@@ -1,5 +1,5 @@
 ---
-layout: default
+layout: maintenance
 title: Minggu Wang
 description: AI researcher at Kyushu University working on AI for software engineering, generative vision, and robustness evaluation.
 ---
