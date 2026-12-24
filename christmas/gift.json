@@ -1,0 +1,14 @@
+{
+  "v": 1,
+  "kdf": {
+    "name": "PBKDF2",
+    "hash": "SHA-256",
+    "iterations": 650000,
+    "salt": "2FRy99tbd/EG0oziKZITww=="
+  },
+  "cipher": {
+    "name": "AES-GCM",
+    "iv": "z3mCKFgZDPp4xzcF"
+  },
+  "data": "IJguhiQNSpSCTLrt2FtJOE99RyYl611klf6TKgOjyHwQaCTdx7JKX9e/Wxn2eAPbkcL/uPZFkTLiXBy4vqKNJJy8bCusmFauLzyscvKqC7DF1idNM4ZRzaMUB7NdX+E8rTlWhfe9mDnNnMjU4ni7YnQfHRnK0rgVpFBNk1t72GgWBK7uoMn4amRi6iX32p2nWdyNYdpdKfOcBrR+HT6nm4qrZR0V1o0FX8zm9ZrftHfz3UH0Kz4jvTm/X7bqLjYwqmMIgK3i1BV4RTGhhg5dUKmnjmDR4ZS/WgWfvFbvW8XTnqRZCMELhBxe+PfwdvBCjZJtv75fk3ejTJmH7g5ygLHG1x3nky14FfWJEi6yzgSr"
+}
