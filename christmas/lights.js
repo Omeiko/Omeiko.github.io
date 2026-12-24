@@ -76,6 +76,7 @@ export function makeLights(canvas) {
 
   return {
     burst,
+    clear() { sparks.length=0; },
     resize(w,h,dpr) {
       width = w; height = h;
       canvas.width = w*dpr; canvas.height = h*dpr;

@@ -3,7 +3,9 @@ import {
   hasSavedWish,
   loadSavedWish,
   saveWish,
-} from "./vault.js";
+} from "./vault.js?v=2";
+
+const subject = "给好宝的圣诞树 · 收到一个新愿望";
 
 export function setupWish(onSuccess, { endpoint, pageURL }) {
   const form = document.querySelector("#wish-form");
@@ -33,9 +35,8 @@ export function setupWish(onSuccess, { endpoint, pageURL }) {
 
     if (!recipient.includes("@")) return;
     const link = document.createElement("a");
-    const subject = encodeURIComponent("圣诞许愿树里的愿望");
     const body = encodeURIComponent(fallbackMessage);
-    link.href = `mailto:${encodeURIComponent(recipient).replace("%40", "@")}?subject=${subject}&body=${body}`;
+    link.href = `mailto:${encodeURIComponent(recipient).replace("%40", "@")}?subject=${encodeURIComponent(subject)}&body=${body}`;
     link.textContent = "改用邮件寄出";
     delivery.append(document.createElement("br"), link);
   }
@@ -73,7 +74,7 @@ export function setupWish(onSuccess, { endpoint, pageURL }) {
     const timeout = setTimeout(() => controller.abort(), 12000);
     const payload = new URLSearchParams({
       _url: pageURL,
-      _subject: "圣诞许愿树里有一封新愿望",
+      _subject: subject,
       _template: "table",
       message,
     });

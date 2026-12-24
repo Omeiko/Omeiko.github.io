@@ -77,7 +77,7 @@ export async function sealGift(passcode, value, options = {}) {
 
 export async function unlock(passcode) {
   activeKey = null;
-  const response = await fetch(new URL("./gift.json", import.meta.url));
+  const response = await fetch(new URL("./gift.json?v=2", import.meta.url));
   if (!response.ok) throw new Error(`Unable to load gift (${response.status})`);
   const gift = await response.json();
   const key = await deriveKey(

@@ -9,11 +9,11 @@ sitemap: false
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
   <meta name="theme-color" content="#03091a">
   <meta name="robots" content="noindex,nofollow,noarchive">
-  <title>给好宝的圣诞树 · Merry Christmas</title>
+  <title>给好宝的圣诞树</title>
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath fill='%23ffde97' d='M16 0l4 11L32 16 20 20 16 32 12 20 0 16 12 11z'/%3E%3C/svg%3E">
   <link rel="preload" as="font" type="font/woff2" href="./lib/title.woff2" crossorigin>
-  <link rel="stylesheet" href="./night.css">
-  <script type="module" src="./christmas.js"></script>
+  <link rel="stylesheet" href="./night.css?v=2">
+  <script type="module" src="./christmas.js?v=2"></script>
 </head>
 <body>
   <svg xmlns="http://www.w3.org/2000/svg" class="symbols" aria-hidden="true">
@@ -30,6 +30,7 @@ sitemap: false
       <symbol id="letter" viewBox="0 0 24 24"><rect x="2" y="4.5" width="20" height="15" rx="2"/><path d="m3 6 7.8 6a2 2 0 0 0 2.4 0L21 6M3 18l6.5-6.5M21 18l-6.5-6.5"/></symbol>
       <symbol id="magic" viewBox="0 0 24 24"><path d="M10 2c1.5 7.3 2.3 8.4 9 10-6.7 1.5-7.5 2.7-9 10C8.5 14.7 7.7 13.5 1 12c6.7-1.6 7.5-2.7 9-10Z"/><path d="M19 1v6m-3-3h6m-2 12v5m-2.5-2.5h5"/></symbol>
       <symbol id="heart" viewBox="0 0 24 24"><path d="M12 20.5C8 17.5 2 13.6 2 8.3A5.3 5.3 0 0 1 12 6a5.3 5.3 0 0 1 10 2.3c0 5.3-6 9.2-10 12.2Z"/></symbol>
+      <symbol id="shell" viewBox="0 0 24 24"><path d="M12 6V2M8.8 7.4 6 4.5M15.2 7.4 18 4.5M7 11 2 10M17 11l5-1M12 11c1.1 4.3 1.1 7.4 0 11M9 13c-2.4.5-4.2 2.3-5 5M15 13c2.4.5 4.2 2.3 5 5M2 5h.1m19.8 0h.1M8 20h.1m7.8 0h.1"/></symbol>
       <symbol id="close" viewBox="0 0 24 24"><path d="M5 5l14 14M19 5 5 19"/></symbol>
       <symbol id="orbit" viewBox="0 0 28 20"><path d="M19 5c4 1 7 2.7 7 5 0 3-5.4 5-12 5S2 13 2 10c0-2 2-3.5 6-4.7M6 2l3 3-2 4"/><path d="M14 1v9"/></symbol>
     </defs>
@@ -38,7 +39,6 @@ sitemap: false
   <main id="night" class="locked">
     <canvas id="sky" aria-hidden="true"></canvas>
     <canvas id="tree" tabindex="-1" role="img" aria-label="一个用星尘扎起金色蝴蝶结的礼盒"></canvas>
-    <canvas id="trails" aria-hidden="true"></canvas>
     <div id="ornaments" inert>
       <button id="topper" aria-label="点亮树顶星，许个愿">
         <svg viewBox="-50 -50 100 100" aria-hidden="true">
@@ -52,12 +52,13 @@ sitemap: false
           <use href="#facet" transform="rotate(216)"/><use href="#facet" transform="rotate(288)"/>
         </svg>
       </button>
-      <button class="charm" id="charm1" aria-label="点亮第一颗星，绽放星光"><svg><use href="#spark"/></svg></button>
-      <button class="charm" id="charm2" aria-label="点亮第二颗星，绽放星光"><svg><use href="#spark"/></svg></button>
-      <button class="charm" id="charm3" aria-label="点亮第三颗星，绽放星光"><svg><use href="#spark"/></svg></button>
+      <button class="charm" id="charm1" aria-label="让星光飞向树顶"><svg><use href="#spark"/></svg></button>
+      <button class="charm" id="charm2" aria-label="请圣诞老人来挥挥手"><svg><use href="#spark"/></svg></button>
+      <button class="charm" id="charm3" aria-label="让小麋鹿踏着星光跑过"><svg><use href="#spark"/></svg></button>
     </div>
+    <canvas id="trails" aria-hidden="true"></canvas>
     <header>
-      <button class="brand" disabled aria-haspopup="dialog"><svg aria-hidden="true"><use href="#planet"/></svg>给好宝的圣诞树</button>
+      <button class="brand" disabled aria-label="给好宝的圣诞树，重播开场"><svg aria-hidden="true"><use href="#planet"/></svg>给好宝的圣诞树</button>
       <nav data-role="nav" data-height-px="44" data-single-line="true" aria-label="播放与显示">
         <button id="sound" class="round" aria-label="播放音乐" aria-pressed="false" title="播放音乐">
           <svg aria-hidden="true"><use href="#music"/></svg>
@@ -87,6 +88,7 @@ sitemap: false
         <button id="read"><svg aria-hidden="true"><use href="#letter"/></svg>给你的信</button>
         <button id="make-wish" class="gold"><svg aria-hidden="true"><use href="#magic"/></svg><span>许个愿</span></button>
         <button id="show" aria-pressed="false"><svg aria-hidden="true"><use href="#heart"/></svg><span>星光秀</span></button>
+        <button id="fireworks"><svg aria-hidden="true"><use href="#shell"/></svg>放烟花</button>
       </div>
     </footer>
     <button id="skip" hidden>跳过动画<svg aria-hidden="true" viewBox="0 0 24 24"><path d="m5 6 6 6-6 6m8-12 6 6-6 6"/></svg></button>
@@ -100,6 +102,7 @@ sitemap: false
     <h2 id="subject"></h2>
     <section id="words" hidden>
       <p id="line"></p>
+      <p id="signature"></p>
     </section>
     <form id="wish-form" hidden>
       <textarea maxlength="100" id="wish" aria-describedby="privacy" aria-label="你的圣诞愿望" placeholder="这个圣诞节，我希望……" required></textarea>
@@ -108,13 +111,6 @@ sitemap: false
       <button type="button" id="forget" hidden>摘下本地愿望</button>
       <p id="delivery" role="status"></p>
     </form>
-    <section id="help" hidden>
-      <p>拖动圣诞树，双指捏合或滚动鼠标滚轮可以缩放。双击空白处回到初始视角。</p>
-      <p>轻点夜空放烟花，点四芒星让整棵树闪耀。树顶的金星会收好你的愿望。</p>
-      <p>按方向键旋转，＋ / － 缩放，空格键切换星光秀。</p>
-      <button id="replay" class="gold"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 11a8 8 0 1 1 2 6M4 5v6h6"/></svg>重播开场</button>
-      <div class="settings"><button id="still" aria-pressed="false">暂停动画</button><button id="reset">复位视角</button></div>
-    </section>
   </dialog>
   <audio id="song" loop preload="none" src="./stardust.mp3"></audio>
 </body>

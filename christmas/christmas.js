@@ -1,9 +1,10 @@
 import { opening, ease } from "./opening.js";
-import { unlock } from "./vault.js";
+import { unlock } from "./vault.js?v=2";
 import { paintSky } from "./sky.js";
 import { makeTree } from "./stardust.js";
-import { makeLights } from "./lights.js";
-import { setupWish } from "./wish.js";
+import { makeLights } from "./lights.js?v=2";
+import { setupWish } from "./wish.js?v=2";
+import { makeSurprises } from "./surprises.js";
 
 const $ = selector => document.querySelector(selector);
 const night = $("#night"), canvas = $("#tree"), card = $("#card");
@@ -12,7 +13,8 @@ let locked=true, touchedSound=false;
 const state = {age:0, wrap:1, time:0, angle:-.51, morph:0, wave:-2, scale:0, center:0};
 let width, height, baseScale, zoom=1, speed=0, lastDrag=-8;
 let forming = false, startAngle = 0, startScale = 1, startCenter = 0;
-let paused = matchMedia("(prefers-reduced-motion: reduce)").matches;
+const paused = matchMedia("(prefers-reduced-motion: reduce)").matches;
+const surprises = makeSurprises($("#trails").getContext("2d"), paused);
 let showStart = null, lastBurst = 0, noticeTimer;
 const tree = await makeTree(canvas);
 
@@ -33,6 +35,7 @@ function resize() {
   state.center = (upper + lower)*.5 + baseScale*(locked ? -.01 : .018);
   paintSky($("#sky"),width,height,ratio);
   lights.resize(width,height,ratio);
+  surprises.resize(width, height, upper, lower);
   tree.resize(width,height,ratio);
   night.style.setProperty("--charm", Math.max(16,Math.min(25,baseScale*.044))+"px");
   night.style.setProperty("--star", Math.max(30,baseScale*.112)+"px");
@@ -54,6 +57,7 @@ function render(dt) {
   }
   tree.draw(frame);
   lights.draw(frame,dt);
+  surprises.draw(frame,dt);
   if (locked) return;
   const {scale,center,angle,age} = frame;
   const star = ease(opening.crown-.13,opening.crown+.41,age);
@@ -79,10 +83,11 @@ function giftAngle() {
 }
 
 function startOpening(replay = false) {
-  if (replay) {
-    setShow(false);
-    setPaused(false);
-  }
+  pointers.clear();
+  previousTap=null;
+  lights.clear();
+  surprises.clear();
+  if (replay) setShow(false);
   startAngle = replay ? -.51 : giftAngle();
   const oldScale = baseScale*zoom, oldCenter = state.center;
   zoom=1;
@@ -102,19 +107,20 @@ function startOpening(replay = false) {
     startScale=oldScale/baseScale;
     startCenter=(oldCenter-state.center)/baseScale;
   }
-  if (paused) finishOpening();
+  if (paused && !replay) finishOpening();
   else render(0);
   lastFrame=performance.now();
 }
 
 function finishOpening() {
   forming=false;
+  if (paused) lights.clear();
   Object.assign(state,{age:opening.length,wrap:0,wave:-2});
   night.classList.remove("forming");
   $("#ornaments").inert=false;
   $("footer").inert=false;
   $(".brand").disabled=false;
-  $(".brand").title="重播开场与动画设置";
+  $(".brand").title="重播开场";
   $("#skip").hidden=true;
   canvas.tabIndex=0;
   render(0);
@@ -134,13 +140,6 @@ function growTree(dt) {
   if (state.age>=opening.length) finishOpening();
 }
 
-function setPaused(value) {
-  paused = value;
-  night.classList.toggle("paused",value);
-  $("#still").setAttribute("aria-pressed",String(value));
-  $("#still").textContent = value ? "继续动画" : "暂停动画";
-  if (value) speed = 0;
-}
 function setShow(on) {
   showStart = on ? state.time : null;
   lastBurst = 0;
@@ -162,10 +161,17 @@ function reset() {
 let lastFrame = 0;
 function animate(now) {
   requestAnimationFrame(animate);
-  if (paused || card.open || document.hidden) { lastFrame=now; return; }
+  if (card.open || document.hidden) { lastFrame=now; return; }
   if (now-lastFrame < (tree.fallback ? 40 : 15)) return;
   const dt = Math.min((now-lastFrame)/1000,forming ? .25 : .06);
   lastFrame=now;
+  if (paused && !forming) {
+    if (surprises.active) {
+      lights.draw(state,0);
+      surprises.draw(state,dt);
+    }
+    return;
+  }
   state.time += dt;
   if (forming) {
     growTree(dt);
@@ -202,7 +208,7 @@ const distance = () => {
   const [a,b] = pointers.values();
   return Math.hypot(b.x-a.x,b.y-a.y);
 };
-let moved, previousTap = -500, lastTrail=0;
+let moved, previousTap, lastTrail=0;
 canvas.onpointerdown = event => {
   if (forming) return;
   canvas.setPointerCapture(event.pointerId);
@@ -238,12 +244,25 @@ canvas.onpointerup = event => {
   if (forming) return;
   pointers.delete(event.pointerId);
   if (moved || pointers.size) return;
-  if (event.timeStamp-previousTap<320) reset();
-  else if (!paused) {
-    lights.burst(event.clientX,event.clientY);
-    state.wave=-.5;
+  const {clientX:x, clientY:y, timeStamp:time} = event;
+  if (previousTap && time-previousTap.time<320 && Math.hypot(x-previousTap.x,y-previousTap.y)<24) {
+    reset();
+    previousTap=null;
+    return;
   }
-  previousTap=event.timeStamp;
+  previousTap={x,y,time};
+  if (locked) {
+    if (!paused) lights.burst(x,y);
+    return;
+  }
+  // Map taps to the same widening silhouette at every zoom level.
+  const level=(y-state.center)/state.scale, offset=Math.abs(x-width/2)/state.scale;
+  const onTree = level>=-.5 && level<=.51 && offset<.07+.41*(level+.5);
+  if (onTree && showStart===null) {
+    touchBranch(level<-.12 ? 0 : level<.12 ? 1 : 2, x, y);
+  } else {
+    surprises.launch(x,y);
+  }
 };
 canvas.onlostpointercapture = canvas.onpointercancel = e => pointers.delete(e.pointerId);
 canvas.addEventListener("wheel", e => {
@@ -274,8 +293,9 @@ document.addEventListener("keydown",e=>{
 });
 
 function prepareGift(gift) {
-  const [title, text] = gift.letter;
+  const [title, text, signature] = gift.letter;
   $("#line").textContent=text;
+  $("#signature").textContent=signature;
   $("#read").onclick=()=>openCard("words",title);
   wish=setupWish(sent,gift);
   $("#forget").addEventListener("click",updateWish);
@@ -283,22 +303,26 @@ function prepareGift(gift) {
 }
 
 function openCard(id,title) {
-  for (const panel of ["words","wish-form","help"]) $("#"+panel).hidden=panel!==id;
+  for (const panel of ["words","wish-form"]) $("#"+panel).hidden=panel!==id;
   $("#subject").textContent=title;
   if (!card.open) card.showModal();
 }
-charms.forEach(el=>{
+function touchBranch(index,x,y) {
+  if (!paused) {
+    lights.burst(x,y,46);
+    state.wave=-.5;
+  }
+  surprises.branch(index,x,y);
+}
+charms.forEach((el,index)=>{
   el.onclick=()=>{
     const rect=el.getBoundingClientRect();
     el.classList.add("lit");
     setTimeout(()=>el.classList.remove("lit"),700);
-    if (!paused) {
-      lights.burst(rect.left+rect.width/2,rect.top+rect.height/2,108);
-      state.wave=-.5;
-    }
+    touchBranch(index,rect.left+rect.width/2,rect.top+rect.height/2);
   };
 });
-$(".brand").onclick=()=>openCard("help","玩转这片星空");
+$(".brand").onclick=()=>startOpening(true);
 $("#dismiss").onclick=()=>card.close();
 card.onclick=e=>{
   if(e.target!==card) return;
@@ -306,10 +330,8 @@ card.onclick=e=>{
   if (e.clientX<r.left || e.clientX>r.right || e.clientY<r.top || e.clientY>r.bottom) card.close();
 };
 $("#show").onclick=()=>setShow(showStart===null);
-$("#still").onclick=()=>setPaused(!paused);
-$("#reset").onclick=()=>{ reset(); card.close(); };
+$("#fireworks").onclick=()=>surprises.salvo();
 $("#skip").onclick=finishOpening;
-$("#replay").onclick=()=>{ card.close(); startOpening(true); };
 
 let wish;
 function sent() {
@@ -413,7 +435,6 @@ lock.onsubmit=async e=>{
   startOpening();
 };
 
-setPaused(paused);
 resize();
 new ResizeObserver(resize).observe(night);
 document.fonts.ready.then(resize);
