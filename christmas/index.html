@@ -12,8 +12,8 @@ sitemap: false
   <title>给好宝的圣诞树</title>
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath fill='%23ffde97' d='M16 0l4 11L32 16 20 20 16 32 12 20 0 16 12 11z'/%3E%3C/svg%3E">
   <link rel="preload" as="font" type="font/woff2" href="./lib/title.woff2" crossorigin>
-  <link rel="stylesheet" href="./night.css?v=2">
-  <script type="module" src="./christmas.js?v=2"></script>
+  <link rel="stylesheet" href="./night.css?v=3">
+  <script type="module" src="./christmas.js?v=3"></script>
 </head>
 <body>
   <svg xmlns="http://www.w3.org/2000/svg" class="symbols" aria-hidden="true">
@@ -38,7 +38,21 @@ sitemap: false
 
   <main id="night" class="locked">
     <canvas id="sky" aria-hidden="true"></canvas>
+    <canvas id="aurora" aria-hidden="true"></canvas>
     <canvas id="tree" tabindex="-1" role="img" aria-label="一个用星尘扎起金色蝴蝶结的礼盒"></canvas>
+    <button id="moon" disabled aria-label="让圣诞老人驾着雪橇飞过夜空">
+      <svg viewBox="0 0 64 64" aria-hidden="true">
+        <defs>
+          <linearGradient id="moonlight" x1="0" y1="0" x2=".6" y2="1">
+            <stop stop-color="#fffef9"/><stop offset=".6" stop-color="#ffedba"/><stop offset="1" stop-color="#ffbe65"/>
+          </linearGradient>
+        </defs>
+        <path fill="url(#moonlight)" stroke="#fff4df" stroke-width=".8" d="M37 6A25 25 0 1 0 56 42A22 22 0 0 1 37 6Z"/>
+        <use href="#spark" x="34" y="17" width="14" height="14"/>
+        <use href="#spark" x="49" y="8" width="7" height="7"/>
+        <use href="#spark" x="52" y="29" width="5" height="5"/>
+      </svg>
+    </button>
     <div id="ornaments" inert>
       <button id="topper" aria-label="点亮树顶星，许个愿">
         <svg viewBox="-50 -50 100 100" aria-hidden="true">
@@ -98,7 +112,19 @@ sitemap: false
 
   <dialog id="card" aria-labelledby="subject">
     <button id="dismiss" class="round" aria-label="关闭"><svg aria-hidden="true"><use href="#close"/></svg></button>
-    <svg class="seal" aria-hidden="true"><use href="#planet"/></svg>
+    <svg class="seal" aria-hidden="true" viewBox="0 0 252 66">
+      <defs>
+        <g id="bough" stroke-width="1">
+          <path d="M90 47Q47 51 8 25M77 48Q62 38 61 26M57 45Q41 45 30 51"/>
+          <path d="M50 42Q40 34 44 21Q55 30 50 42ZM37 38Q26 32 26 22Q37 25 37 38ZM29 36Q18 39 12 32Q24 30 29 36ZM71 42Q69 30 79 25Q81 35 71 42ZM64 48Q48 50 46 57Q58 58 64 48Z" fill="currentColor" fill-opacity=".16"/>
+          <path d="M38 39l-13 3m31 2-3-12m7 13-2-7m28 9-5-6m-2 6 6-11m-9 12-6 7"/>
+          <g fill="currentColor"><circle cx="13" cy="17" r="1.2"/><circle cx="32" cy="51" r="1.5"/><circle cx="70" cy="20" r="1.4"/></g>
+          <use href="#spark" x="43" y="5" width="9" height="9"/>
+        </g>
+      </defs>
+      <use href="#bough"/><use href="#bough" transform="translate(252 0) scale(-1 1)"/>
+      <use href="#planet" x="100" y="6" width="52" height="52"/>
+    </svg>
     <h2 id="subject"></h2>
     <section id="words" hidden>
       <p id="line"></p>
@@ -112,6 +138,6 @@ sitemap: false
       <p id="delivery" role="status"></p>
     </form>
   </dialog>
-  <audio id="song" loop preload="none" src="./stardust.mp3"></audio>
+  <audio id="song" loop preload="none" src="./stardust.mp3?v=3"></audio>
 </body>
 </html>

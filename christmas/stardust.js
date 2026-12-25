@@ -39,14 +39,14 @@ function makeCloud() {
       const drop = .092 + t * .073;
       const end = .465 - .84*t + jitter() * .046;
       const curve = jitter() * .55;
-      const tone = rand() < .45 ? blue : rand() < .8 ? ice : mint;
+      const tone = rand() < .32 ? blue : rand() < .53 ? ice : mint;
       for (let k = 0; k < 50 + t*72; k++) {
         const v = rand() ** .68;
         const a = base + v * curve + jitter() * (.24 - .18*v);
         const y = end + (1-v)**1.75 * drop - .014 * Math.sin(v * Math.PI) + jitter() * (.045 - .028*v);
         const bright = rand() < .13;
         dust(a, radius * v, y, bright ? pearl : tone, .9 + 3.5*rand()**2,
-          (.08 + .69*v*v) * (.2 + .85*rand()) * (bright ? 1.6 : 1), 0, grow + .38*v);
+          (.09 + .85*v*v) * (.25 + .88*rand()) * (bright ? 1.6 : 1), 0, grow + .38*v);
       }
       for (let k = 0; k < 21; k++) {
         const v = .67 + rand() * .36;
@@ -80,6 +80,32 @@ function makeCloud() {
       orb || flare ? 1 : .24 + rand()*.86, orb ? 3 : flare ? 2 : 0, 2.13 + 3.71*(1-t));
   }
 
+  // Each tier carries a scalloped string of pearls. Its endpoints support
+  // glass drops that share the branches' rotation, perspective and timing.
+  const jewels = [[1,.13,.17],gold,[.12,.87,1],pearl,[1,.27,.38],[.49,.42,1]];
+  for (let tier=0; tier<5; tier++) {
+    const height = .302-tier*.148, radius=.091+tier*.062;
+    const bays=5+tier*2;
+    const step=TAU/bays, start=tier*1.137+.08;
+    const landing=5.49-tier*.68;
+    for (let j=0;j<bays;j++) {
+      const a=start+j*step;
+      const drop=.01+rand()*.022;
+      const color=jewels[(j+2*tier)%jewels.length];
+      for (let k=0;k<7;k++) {
+        dust(a,radius,height-drop*k/7,pearl,1.3,.68,1,landing);
+      }
+      dust(a,radius,height-drop,color,21+tier*1.95+rand()*6,1.1,5,landing);
+      const n=24+tier*6;
+      for (let k=0;k<n;k++) {
+        const v=k/n, dip=4*v*(1-v);
+        const lamp=k%6===0;
+        dust(a+v*step,radius+.007*dip,height-(.031+tier*.002)*dip,
+          lamp ? pearl : ice,lamp ? 5.4 : 1.45,lamp ? .92 : .44,1,landing-.09);
+      }
+    }
+  }
+
   // A flattened galaxy under the tree, seen nearly edge-on.
   for (let i = 0; i < 9900; i++) {
     const a = TAU * rand();
@@ -95,20 +121,20 @@ const vertexShader = `
   attribute vec3 tint, heart;
   attribute vec4 style, gift;
   attribute float arrival;
-  uniform float time, morph, unit, wave, wrap, age;
+  uniform float time, morph, unit, wave, wrap, age, beat;
   varying vec3 paint;
   varying float kind, light;
   void main() {
     float seed = style.w;
     kind = style.z;
-    bool floorDust = kind > 3.5;
+    bool floorDust = kind == 4.;
     float pulse = 0.5 + 0.5 * sin(time * (1.3 + seed * 2.) + seed * 271.);
     float twinkle = mix(0.5, 1.22, pulse);
     if (kind == 2.) twinkle = .14 + pow(pulse, 3.) * 1.58;
     float m = floorDust ? 0. : morph;
     vec3 p = mix(position, heart, m);
     p += 4. * m * (1.-m) * vec3(sin(seed*191.), cos(seed*275.), sin(seed*125.)) * (.035 + seed*.28);
-    p *= 1. + m * sin(time*3.6)*.022;
+    p *= 1. + m * (sin(time*3.6)*.014+beat*.042);
     if (kind == 0.) p.y += .003 * sin(time + seed * 120.);
     // Each speck leaves the wrapping, rides a spiral of light, then
     // settles at its own time. The resting tree needs no extra trigonometry.
@@ -141,7 +167,8 @@ const vertexShader = `
     if (floorDust) depth = .97;
     if (kind == 1.) {
       depth = max(.36,depth);
-      twinkle = 1.08 + .29 * sin(position.y * 18. + time * 2.);
+      float chase = pow(max(0.,cos(position.y * 20. - time * 2.1)),9.);
+      twinkle = .93 + .20 * sin(position.y * 18. + time * 2.) + chase * (1.1+beat);
     }
     float flash = max(0., 1. - 7. * abs(position.y - wave));
     float size = style.x * unit * (2.7 / -mv.z) * (1.+.48*flash);
@@ -150,7 +177,19 @@ const vertexShader = `
     light = style.y * twinkle * depth * (1.+flash*2.) * min(1., size*size);
     if (kind == 0.) light *= 1.8;
     if (kind == 2. || kind == 3.) light *= 1.58;
+    if (kind == 2.) gl_PointSize *= 1.+.51*beat;
     paint = mix(tint, mix(vec3(1.,.27,.37), vec3(1.,.76,.49), seed*seed), m*.88);
+    if (kind == 5.) {
+      float glass = smoothstep(arrival-.12,arrival+.36,age)*(1.-m);
+      gl_PointSize = max(1.,size*mix(.1,1.,glass));
+      light = mix(.3,(.86+.31*pulse+.47*beat)*depth,glass);
+    }
+    if (floorDust) {
+      float orbit = length(position.xz);
+      float ripple = pow(.5+.5*cos(orbit*102.-time*2.6),5.);
+      light *= 1.+ripple*1.15;
+      paint = mix(paint,vec3(1.,.43,.5),m*.74);
+    }
     if (release < 1.) {
       float front = clamp(.61+(mv.z+2.7)*2.6,.18,1.);
       bool snow = gift.w < .5;
@@ -198,6 +237,16 @@ const fragmentShader = `
       float d = length(q + vec2(.14,.19));
       a = .46*exp(-r2*2.) + (1.-smoothstep(.38,.5,sqrt(r2))) * .53;
       c = paint * (.92 + .55*smoothstep(.16,.24,r2)) + vec3(exp(-d*d*62.));
+    } else if (kind == 5.) {
+      float r = sqrt(r2);
+      vec2 v = q/.47;
+      float z = sqrt(max(0.,1.-dot(v,v)));
+      float shine = exp(-50.*dot(v+vec2(.34,.42),v+vec2(.34,.42)));
+      float rim = pow(1.-z,2.);
+      float glass = 1.-smoothstep(.445,.50,r);
+      vec3 reflection = vec3(1.,.98,.84)*(shine*1.45 + .4*rim);
+      c = paint*(.66+.28*z-.33*v.y+.25*rim)+reflection;
+      a = glass*.93 + .25*exp(-r2*3.8);
     }
     gl_FragColor = vec4(c, min(light*a, 1.));
   }
@@ -216,7 +265,7 @@ export async function makeTree(canvas) {
   for (const [key, values] of Object.entries(cloud)) {
     geometry.setAttribute(key, new T.Float32BufferAttribute(values, key === "arrival" ? 1 : key === "style" || key === "gift" ? 4 : 3));
   }
-  const uniforms = {time:{value:0}, morph:{value:0}, unit:{value:1}, wave:{value:-2}, wrap:{value:1}, age:{value:0}};
+  const uniforms = {time:{value:0}, morph:{value:0}, unit:{value:1}, wave:{value:-2}, wrap:{value:1}, age:{value:0}, beat:{value:0}};
   const points = new T.Points(geometry, new T.ShaderMaterial({
     uniforms, vertexShader, fragmentShader, transparent:true,
     blending:T.AdditiveBlending, depthWrite:false, depthTest:false
@@ -231,12 +280,13 @@ export async function makeTree(canvas) {
       renderer.setSize(w,h,false);
       camera.aspect = w/h;
     },
-    draw({scale,center,angle,time,morph,wave,wrap,age}) {
+    draw({scale,center,angle,time,morph,wave,wrap,age,beat}) {
       camera.fov = Math.atan(height / (2 * scale * 2.7)) * 360 / Math.PI;
       camera.updateProjectionMatrix();
       points.position.y = (height*.5 - center)/scale;
       points.rotation.set(.105*(1-morph)+wrap*.135, angle*(1-morph), 0);
       uniforms.age.value = age;
+      uniforms.beat.value = beat;
       uniforms.wrap.value = wrap;
       uniforms.time.value = time;
       uniforms.morph.value = morph;
@@ -252,17 +302,39 @@ function canvasTree(canvas, {position, heart, tint, style, gift, arrival}) {
   const ctx = canvas.getContext("2d");
   let width, height;
   const colors = tint.map(x => Math.round(x*255));
+  const visible=[], paint=[], baubles=new Map();
+  for (let i=0;i<position.length/3;i++) {
+    const kind=style[4*i+2];
+    if (i%3 && kind!==5) continue;
+    const color="rgb("+colors.slice(3*i,3*i+3).join(",")+")";
+    visible.push(i);
+    paint[i]=color;
+    if (kind!==5 || baubles.has(color)) continue;
+    const sprite=document.createElement("canvas");
+    sprite.width=sprite.height=48;
+    const g=sprite.getContext("2d");
+    const glass=g.createRadialGradient(19,19,1,24,24,24);
+    glass.addColorStop(0,"#fffceb");
+    glass.addColorStop(.21,color);
+    glass.addColorStop(.55,"#111832");
+    glass.addColorStop(.65,color);
+    glass.addColorStop(.69,"#ffffff42");
+    glass.addColorStop(1,"transparent");
+    g.fillStyle=glass;
+    g.fillRect(0,0,48,48);
+    baubles.set(color,sprite);
+  }
   return {
     resize(w,h,dpr) {
       width = w; height = h;
       canvas.width = w*dpr; canvas.height = h*dpr;
       ctx.setTransform(dpr,0,0,dpr,0,0);
     },
-    draw({scale, center, angle, morph, time, wave, wrap, age}) {
+    draw({scale, center, angle, morph, time, wave, wrap, age, beat}) {
       ctx.clearRect(0,0,width,height);
       ctx.globalCompositeOperation = "lighter";
       const c = Math.cos(angle*(1-morph)), s = Math.sin(angle*(1-morph));
-      for (let i=0; i<position.length/3; i+=3) {
+      for (const i of visible) {
         const k = 3*i, j = 4*i, kind = style[j+2], m = kind===4 ? 0 : morph;
         let x = position[k]*(1-m) + heart[k]*m, z = position[k+2]*(1-m) + heart[k+2]*m;
         let y = position[k+1]*(1-m) + heart[k+1]*m;
@@ -285,10 +357,24 @@ function canvasTree(canvas, {position, heart, tint, style, gift, arrival}) {
             + (-.321+.699*rise + (lane-.5)*(.24-.13*rise)+.047*Math.sin(theta*2+age))*haze;
         }
         const depth = c*z - s*x, unit = scale*2.7/(2.7-depth);
-        const size = Math.max(.7, Math.min(kind===3 ? 5 : 2, style[j] * unit/900));
-        ctx.fillStyle = wrap>.5 && kind!==4 ? (gift[j+3] ? "#ffcb6c" : "#72c6ff") : m>.5 ? "#ff9982" : "rgb("+colors[k]+","+colors[k+1]+","+colors[k+2]+")";
+        const size = Math.max(.7, Math.min(kind===3 || kind===5 ? 5+beat*2 : 2, style[j] * unit/900));
+        ctx.fillStyle = wrap>.5 && kind!==4 ? (gift[j+3] ? "#ffcb6c" : "#72c6ff") : m>.5 ? "#ff9982" : paint[i];
         ctx.globalAlpha = Math.min(1, (1-.88*haze)*style[j+1]*(.83+.29*Math.sin(i+time)) * (Math.abs(y-wave)<.06 ? 2 : 1));
-        ctx.fillRect(width/2 + unit*(c*x+s*z), center-unit*(y-(kind===4 ? -.04 : .105+.135*wrap)*depth), size, size);
+        const px=width/2+unit*(c*x+s*z), py=center-unit*(y-(kind===4 ? -.04 : .105+.135*wrap)*depth);
+        if (kind===5 && age>=arrival[i] && m<.7) {
+          const r=style[j]*unit*.0007*(1-m);
+          ctx.globalAlpha*=Math.max(.22,Math.min(1,.65+depth*2));
+          ctx.drawImage(baubles.get(paint[i]),px-r,py-r,r*2,r*2);
+        } else if (kind===3 || kind===5) {
+          ctx.beginPath();ctx.arc(px,py,size*.5,0,TAU);ctx.fill();
+        } else {
+          ctx.fillRect(px,py,size,size);
+          if (kind===2) {
+            ctx.globalAlpha*=.55;
+            ctx.fillRect(px-5,py,11,.65);
+            ctx.fillRect(px,py-7,.65,15);
+          }
+        }
       }
     },
     fallback:true

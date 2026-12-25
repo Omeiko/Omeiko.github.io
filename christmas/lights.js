@@ -1,14 +1,25 @@
 import { opening, ease, garland } from "./opening.js";
+import { makeRadiance } from "./radiance.js";
 
 // A separate layer leaves the sky static while the tree and shooting stars move.
 export function makeLights(canvas) {
   const ctx = canvas.getContext("2d");
+  const radiance=makeRadiance(ctx);
   const tau = Math.PI * 2;
   const sparks = [];
   const snow = Array.from({length:132}, () => ({
     x: Math.random(), y: Math.random(), r: .4 + Math.random() ** 3 * 1.5, drift: Math.random() * tau
   }));
-  let width, height;
+  const crystal=new Path2D();
+  for (let i=0;i<6;i++) {
+    const a=i*tau/6, dx=Math.sin(a), dy=Math.cos(a);
+    crystal.moveTo(0,0);crystal.lineTo(9*dx,9*dy);
+    for (const side of [-1,1]) {
+      crystal.moveTo(dx*4.5,dy*4.5);
+      crystal.lineTo(dx*6.8+side*dy*2.5,dy*6.8-side*dx*2.5);
+    }
+  }
+  let width, height, wind=0, drift=0;
 
   function burst(x, y, count = 68) {
     for (let i=0; i<count; i++) {
@@ -75,19 +86,23 @@ export function makeLights(canvas) {
   }
 
   return {
-    burst,
-    clear() { sparks.length=0; },
+    burst, radiance,
+    gust(dx) { wind=Math.max(-450,Math.min(450,wind+dx*2.3)); },
+    clear() { wind=0; sparks.length=0; radiance.clear(); },
     resize(w,h,dpr) {
       width = w; height = h;
+      radiance.resize(w,h);
       canvas.width = w*dpr; canvas.height = h*dpr;
       ctx.setTransform(dpr,0,0,dpr,0,0);
     },
-    draw({time,center,scale,morph,wrap,age,angle},dt) {
+    draw(frame,dt) {
+      const {time,center,scale,morph,wrap,age,angle}=frame;
       ctx.clearRect(0,0,width,height);
       ctx.globalAlpha = 1;
       const base = center+(.45-.092*wrap)*scale;
       halo(width/2,base,scale*.66,scale*.071,"#4f8dda5c");
       halo(width/2,base,scale*.41,scale*.026,"#ffbb6d59");
+      radiance.draw(frame,dt);
       if (age>0 && age<opening.length) {
         comet(age,angle,scale,center);
         const glow = Math.exp(-(((age-opening.crown-.17)/.32)**2));
@@ -109,12 +124,27 @@ export function makeLights(canvas) {
         if (p<1) streak((.345 + .207*i - .26*p)*width, (.135+i*.09+p*.17)*height,
           Math.min(190,width*.19), .77*Math.sin(p*Math.PI));
       }
-      ctx.fillStyle = "#dceeff";
-      for (const s of snow) {
-        const x = s.x*width + Math.sin(time*.34+s.drift)*11;
-        const y = (s.y*height + time*(5+s.r*7)) % height;
+      wind*=Math.exp(-dt*1.85);
+      drift+=wind*dt;
+      ctx.fillStyle=ctx.strokeStyle="#dceeff";
+      for (let i=0;i<snow.length;i++) {
+        const s=snow[i];
+        const xx=s.x*width + Math.sin(time*.34+s.drift)*14+drift*(s.r+.34);
+        const x=((xx+18)%(width+36)+width+36)%(width+36)-18;
+        const y=(s.y*height+time*(5+s.r*7))%(height+32)-16;
         ctx.globalAlpha = .36 + .25*Math.cos(time+s.drift);
-        ctx.beginPath(); ctx.arc(x,y,s.r,0,tau); ctx.fill();
+        if (i<Math.min(20,width/58)) {
+          ctx.save();
+          ctx.translate(x,y);
+          ctx.rotate(s.drift+time*.33+drift*.009);
+          const r=.58+.19*s.r;
+          ctx.scale(r,r);
+          ctx.lineWidth=.94;
+          ctx.stroke(crystal);
+          ctx.restore();
+        } else {
+          ctx.beginPath();ctx.arc(x,y,s.r,0,tau);ctx.fill();
+        }
       }
       for (let i=sparks.length-1; i>=0; i--) {
         const s = sparks[i];

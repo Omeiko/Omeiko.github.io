@@ -1,17 +1,20 @@
 import { opening, ease } from "./opening.js";
 import { unlock } from "./vault.js?v=2";
-import { paintSky } from "./sky.js";
-import { makeTree } from "./stardust.js";
-import { makeLights } from "./lights.js?v=2";
+import { paintSky } from "./sky.js?v=3";
+import { makeAurora } from "./aurora.js";
+import { musicLight } from "./dynamics.js";
+import { makeTree } from "./stardust.js?v=3";
+import { makeLights } from "./lights.js?v=3";
 import { setupWish } from "./wish.js?v=2";
-import { makeSurprises } from "./surprises.js";
+import { makeSurprises } from "./surprises.js?v=3";
 
 const $ = selector => document.querySelector(selector);
 const night = $("#night"), canvas = $("#tree"), card = $("#card");
 const lights = makeLights($("#trails"));
+const aurora = makeAurora($("#aurora"));
 let locked=true, touchedSound=false;
-const state = {age:0, wrap:1, time:0, angle:-.51, morph:0, wave:-2, scale:0, center:0};
-let width, height, baseScale, zoom=1, speed=0, lastDrag=-8;
+const state = {age:0, wrap:1, time:0, beat:0, angle:-.51, morph:0, wave:-2, scale:0, center:0};
+let width, height, pixelRatio, baseScale, zoom=1, speed=0, lastDrag=-8;
 let forming = false, startAngle = 0, startScale = 1, startCenter = 0;
 const paused = matchMedia("(prefers-reduced-motion: reduce)").matches;
 const surprises = makeSurprises($("#trails").getContext("2d"), paused);
@@ -26,17 +29,24 @@ function notify(text) {
 }
 
 function resize() {
-  width = night.clientWidth;
-  height = night.clientHeight;
-  const ratio = Math.min(devicePixelRatio || 1, 2, Math.sqrt(3600000 / (width * height)));
+  const w=night.clientWidth, h=night.clientHeight;
+  if (!w || !h) return;
+  const ratio = Math.min(devicePixelRatio || 1, 2, Math.sqrt(3600000 / (w * h)));
+  // Layout changes on unlock or replay, but the sky and buffers can be reused.
+  if (width!==w || height!==h || pixelRatio!==ratio) {
+    width=w; height=h; pixelRatio=ratio;
+    paintSky($("#sky"),width,height,ratio);
+    aurora.resize(width,height);
+    lights.resize(width,height,ratio);
+    tree.resize(width,height,ratio);
+  }
   const upper = $(".greeting").getBoundingClientRect().bottom;
   const lower = $(locked ? "#lock" : "footer").getBoundingClientRect().top;
   baseScale = Math.max(60,Math.min((lower-upper)*(locked ? 1.04 : .87), width*(locked ? 1.12 : 1.035)));
   state.center = (upper + lower)*.5 + baseScale*(locked ? -.01 : .018);
-  paintSky($("#sky"),width,height,ratio);
-  lights.resize(width,height,ratio);
+  if (!locked) state.center=Math.max(state.center,upper+27+.495*baseScale);
   surprises.resize(width, height, upper, lower);
-  tree.resize(width,height,ratio);
+  night.style.setProperty("--moon-top",upper+32+"px");
   night.style.setProperty("--charm", Math.max(16,Math.min(25,baseScale*.044))+"px");
   night.style.setProperty("--star", Math.max(30,baseScale*.112)+"px");
   render(0);
@@ -55,6 +65,7 @@ function render(dt) {
       angle:startAngle*(1-ease(0,2.5,state.age)) + .64*Math.sin(Math.PI*state.age/opening.length)
     };
   }
+  aurora.draw(frame);
   tree.draw(frame);
   lights.draw(frame,dt);
   surprises.draw(frame,dt);
@@ -65,6 +76,8 @@ function render(dt) {
   const top = $("#topper");
   top.style.opacity = star;
   top.style.transform = "translate("+width/2+"px,"+(center-.495*scale)+"px) rotate("+((star-1)*104)+"deg) scale("+(star+.58*flare)+")";
+  // Pulse the artwork without moving the wish button's hit area.
+  top.firstElementChild.style.transform = "scale("+(1+frame.beat*.058)+")";
   // Project the interactive ornaments onto the same perspective as the tree.
   charms.forEach((el,i) => {
     const r = [.103,.167,.234][i];
@@ -83,6 +96,7 @@ function giftAngle() {
 }
 
 function startOpening(replay = false) {
+  cancelHold();
   pointers.clear();
   previousTap=null;
   lights.clear();
@@ -97,6 +111,7 @@ function startOpening(replay = false) {
   night.classList.add("forming");
   $("#ornaments").inert = true;
   $("footer").inert = true;
+  $("#moon").disabled=true;
   $(".brand").disabled = true;
   $("#skip").hidden = false;
   canvas.tabIndex=-1;
@@ -119,6 +134,7 @@ function finishOpening() {
   night.classList.remove("forming");
   $("#ornaments").inert=false;
   $("footer").inert=false;
+  $("#moon").disabled=false;
   $(".brand").disabled=false;
   $(".brand").title="重播开场";
   $("#skip").hidden=true;
@@ -133,6 +149,7 @@ function growTree(dt) {
   if (before<.47 && state.age>=.47) lights.burst(width/2,state.center-.14*baseScale,100);
   if (before<opening.crown && state.age>=opening.crown) {
     lights.burst(width/2,state.center-.495*baseScale,136);
+    if (!paused) surprises.celebrate();
   }
   if (state.age>=opening.crown) {
     state.wave=.58-(state.age-opening.crown)*1.05;
@@ -173,6 +190,8 @@ function animate(now) {
     return;
   }
   state.time += dt;
+  const pulse=song.paused || paused ? 0 : musicLight(song.currentTime);
+  state.beat+=(pulse-state.beat)*(1-Math.exp(-dt*(pulse>state.beat ? 18 : 6)));
   if (forming) {
     growTree(dt);
     render(dt);
@@ -209,11 +228,27 @@ const distance = () => {
   return Math.hypot(b.x-a.x,b.y-a.y);
 };
 let moved, previousTap, lastTrail=0;
+let holdTimer, holding=null;
+function cancelHold() {
+  clearTimeout(holdTimer);
+  lights.radiance.release();
+  holding=null;
+}
+canvas.oncontextmenu = e => e.preventDefault();
 canvas.onpointerdown = event => {
-  if (forming) return;
+  if (forming || event.button!==0) return;
+  cancelHold();
   canvas.setPointerCapture(event.pointerId);
   pointers.set(event.pointerId,{x:event.clientX,y:event.clientY});
   moved = pointers.size>1;
+  if (!moved && !locked && !paused) {
+    const {clientX:x, clientY:y, pointerId}=event;
+    holdTimer=setTimeout(()=>{
+      if (!pointers.has(pointerId) || card.open || document.hidden) return;
+      holding=pointerId;
+      lights.radiance.hold(x,y);
+    },420);
+  }
   speed=0;
 };
 canvas.onpointermove = event => {
@@ -228,12 +263,23 @@ canvas.onpointermove = event => {
     return;
   }
   const dx=x-point.x, dy=y-point.y;
+  if (holding===pointerId) {
+    lights.radiance.follow(x,y);
+    lights.radiance.trace(x,y,point.x,point.y);
+    pointers.set(pointerId,{x,y});
+    return;
+  }
   if (!moved && Math.hypot(dx,dy)<4) return;
+  clearTimeout(holdTimer);
   moved=true;
   const before = pointers.size===2 ? distance() : 0;
   pointers.set(pointerId,{x,y});
   if (before>0) zoom=limitZoom(zoom*distance()/before);
   else if (pointers.size===1) {
+    if (!paused) {
+      lights.radiance.trace(x,y,point.x,point.y);
+      lights.gust(dx);
+    }
     state.angle+=dx*4/baseScale;
     speed = paused ? 0 : Math.max(-3,Math.min(3,dx*.12));
   }
@@ -241,10 +287,17 @@ canvas.onpointermove = event => {
   if (paused) render(0);
 };
 canvas.onpointerup = event => {
-  if (forming) return;
-  pointers.delete(event.pointerId);
-  if (moved || pointers.size) return;
+  if (forming || !pointers.delete(event.pointerId)) return;
   const {clientX:x, clientY:y, timeStamp:time} = event;
+  const charged=holding===event.pointerId;
+  cancelHold();
+  if (charged) {
+    lights.burst(x,y,137);
+    surprises.nova(x,y);
+    state.wave=-.5;
+    return;
+  }
+  if (moved || pointers.size) return;
   if (previousTap && time-previousTap.time<320 && Math.hypot(x-previousTap.x,y-previousTap.y)<24) {
     reset();
     previousTap=null;
@@ -260,11 +313,15 @@ canvas.onpointerup = event => {
   const onTree = level>=-.5 && level<=.51 && offset<.07+.41*(level+.5);
   if (onTree && showStart===null) {
     touchBranch(level<-.12 ? 0 : level<.12 ? 1 : 2, x, y);
+  } else if (!paused && y>=height*.69) {
+    lights.radiance.fountain(x,y);
   } else {
     surprises.launch(x,y);
   }
 };
-canvas.onlostpointercapture = canvas.onpointercancel = e => pointers.delete(e.pointerId);
+canvas.onlostpointercapture = canvas.onpointercancel = e => {
+  if (pointers.delete(e.pointerId)) cancelHold();
+};
 canvas.addEventListener("wheel", e => {
   e.preventDefault();
   if (forming) return;
@@ -303,6 +360,7 @@ function prepareGift(gift) {
 }
 
 function openCard(id,title) {
+  cancelHold();
   for (const panel of ["words","wish-form"]) $("#"+panel).hidden=panel!==id;
   $("#subject").textContent=title;
   if (!card.open) card.showModal();
@@ -331,6 +389,11 @@ card.onclick=e=>{
 };
 $("#show").onclick=()=>setShow(showStart===null);
 $("#fireworks").onclick=()=>surprises.salvo();
+$("#moon").onclick=()=>{
+  const moon=$("#moon").getBoundingClientRect();
+  if (!paused) lights.burst(moon.left+moon.width/2,moon.top+moon.height/2,80);
+  surprises.fly();
+};
 $("#skip").onclick=finishOpening;
 
 let wish;
@@ -339,7 +402,7 @@ function sent() {
   updateWish();
   if (!paused) {
     state.wave=-.5;
-    lights.burst(width/2,state.center-baseScale*.42,112);
+    lights.radiance.send(()=>surprises.celebrate());
   }
   notify("愿望已寄出，等我们一起实现它");
 }
@@ -394,6 +457,10 @@ function markSlots() {
   pin.value=pin.value.replace(/[^0-9]/g,"").slice(0,4);
   warning.textContent="";
   document.querySelectorAll(".slots i").forEach((slot,i)=>{
+    if (!paused && i<pin.value.length && !slot.classList.contains("filled")) {
+      const rect=slot.getBoundingClientRect();
+      lights.burst(rect.left+rect.width/2,rect.top+rect.height/2,21);
+    }
     slot.classList.toggle("filled",i < pin.value.length);
     slot.classList.toggle("current",i === Math.min(3,pin.value.length));
   });

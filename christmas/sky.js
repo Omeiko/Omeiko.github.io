@@ -1,3 +1,5 @@
+import { paintValley } from "./landscape.js";
+
 const TAU = Math.PI * 2;
 
 function seededRandom(seed) {
@@ -164,4 +166,5 @@ export function paintSky(canvas, width, height, dpr = 1) {
   vignette.addColorStop(1, "rgba(2, 6, 19, 0.74)");
   ctx.fillStyle = vignette;
   ctx.fillRect(0, 0, width, height);
+  paintValley(ctx, width, height, random);
 }

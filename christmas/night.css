@@ -56,7 +56,30 @@ button:active { scale: .97; }
   -webkit-user-select: none;
 }
 canvas, #ornaments { position: absolute; inset: 0; width: 100%; height: 100%; }
-#tree { touch-action: none; cursor: grab; }
+#aurora { height: 62%; mix-blend-mode: screen; pointer-events: none; }
+#tree { touch-action: none; -webkit-touch-callout: none; cursor: grab; }
+#moon {
+  position: absolute; top: 20%; left: 88%; translate: -50% -50%;
+  width: clamp(44px, 7.8vh, 80px); aspect-ratio: 1; border-radius: 50%;
+  color: #ffe5ae;
+}
+#moon::before {
+  content: ""; position: absolute; inset: -93%; pointer-events: none;
+  background: radial-gradient(closest-side, #ffe6a847, #ffd8b01c 43%, transparent);
+}
+#moon svg { width: 100%; height: 100%; fill: currentColor; filter: drop-shadow(0 0 8px #fadc98ac); transition: transform .55s; }
+#moon use { animation: glimmer 3s ease-in-out infinite alternate; }
+#moon use:nth-of-type(2) { animation-delay: -1.9s; }
+#moon:disabled { pointer-events: none; }
+#night #moon:hover { background: none; }
+#moon:is(:hover, :focus-visible) svg { transform: rotate(-14deg) scale(1.14); }
+@keyframes glimmer { 0% { opacity: .22; } 55%,100% { opacity: 1; } }
+@media (max-aspect-ratio: 1/1), (max-width: 650px) {
+  #moon { width: clamp(44px, 11vw, 66px); top: max(26%, var(--moon-top, 0px)); left: 87%; }
+}
+@media (max-height: 550px) {
+  #moon { width: 44px; top: 29%; left: 89%; }
+}
 #tree:active { cursor: grabbing; }
 #trails, #ornaments, .greeting, .hint, header, footer { pointer-events: none; }
 header, footer, .greeting { position: absolute; left: 0; width: 100%; }
@@ -166,6 +189,8 @@ footer {
 }
 .actions svg { color: var(--gold); }
 .actions .gold, .gold {
+  position: relative;
+  overflow: hidden;
   width: 178px;
   height: 55px;
   color: var(--night);
@@ -176,6 +201,13 @@ footer {
   box-shadow: 0 0 24px rgb(255 204 103 / 17%), inset 0 0 0 3px rgb(255 255 255 / 24%);
 }
 .gold svg { color: inherit; }
+.gold::after {
+  content: ""; position: absolute; inset: -30% auto -30% -45%; width: 38%;
+  background: linear-gradient(100deg,transparent, #fffbe9ad,transparent);
+  transform: skew(-16deg); animation: gild 6.2s ease-in-out infinite;
+  pointer-events: none;
+}
+@keyframes gild { 0%, 65% { translate: 0 0; } 93%,100% { translate: 400% 0; } }
 #show[aria-pressed=true] svg { fill: var(--gold); }
 #notice, noscript {
   position: absolute;
@@ -192,20 +224,27 @@ footer {
 dialog {
   width: min(428px, 89vw); max-height: 88dvh;
   padding: 32px 36px;
-  background: radial-gradient(ellipse at 50% 0, #172b4e, var(--paper) 78%);
+  background:
+    radial-gradient(ellipse at 50% -10%, #293f69, transparent 60%),
+    radial-gradient(ellipse at 105% 92%, #261e3d, transparent 51%),
+    linear-gradient(145deg,#0c1d3b,#060e24);
   color: var(--text); text-align: center;
   border: 1px solid rgb(250 223 164 / 55%); border-radius: 8px;
   box-shadow: inset 0 0 0 6px var(--paper), inset 0 0 0 7px rgb(247 217 162 / 14%), 0 24px 75px #01030d87;
 }
-dialog::backdrop { background: rgb(1 4 16 / 73%); }
-dialog[open] { animation: open .32s ease-out; }
-@keyframes open { from { opacity: 0; transform: translateY(14px); } }
+dialog::backdrop { background: rgb(1 4 16 / 61%); backdrop-filter: blur(5px); -webkit-backdrop-filter: blur(5px); }
+dialog[open] { animation: open .48s cubic-bezier(.18,.76,.31,1); }
+@keyframes open { from { opacity: 0; transform: perspective(720px) translateY(26px) rotateX(-14deg) scale(.92); } }
 #dismiss { position: absolute; right: 9px; top: 9px; background: none; border-color: transparent; }
-.seal { margin: 0 auto; color: var(--gold); width: 46px; height: 46px; stroke-width: 1; }
+.seal { margin: 0 auto; color: var(--gold); width: min(78%,248px); height: auto; stroke-width: 1; filter: drop-shadow(0 0 7px #ffc46447); }
 h2 { font-weight: 400; letter-spacing: .16em; font-size: 24px; color: var(--pearl); margin: 15px 0 25px; }
 p { white-space: pre-line; line-height: 2.1; font-size: 17px; letter-spacing: .06em; }
 #line { font-size: clamp(13px, 4.1vw, 17px); margin-bottom: 6px; }
-#signature { margin: 20px 0 0; text-align: right; color: var(--pearl); font-size: clamp(13px, 3.7vw, 16px); letter-spacing: .12em; }
+#signature {
+  margin: 22px 0 0; color: var(--pearl); font-size: clamp(13px, 3.7vw, 16px); letter-spacing: .12em;
+  display: flex; align-items: center; justify-content: flex-end; gap: 12px;
+}
+#signature::before { content: ""; width: 23%; height: 1px; background: linear-gradient(90deg, transparent, var(--gold)); }
 .charm.lit svg { filter: drop-shadow(0 0 10px #fff) brightness(1.6); }
 textarea {
   width: 100%; resize: vertical; min-height: 112px; font: inherit; line-height: 1.8;
@@ -224,7 +263,7 @@ small { color: var(--soft); display: block; margin: 10px 0 24px; }
 @media (max-aspect-ratio: 1/1), (max-width: 900px) {
   :root { --edge: 5vw; }
   header { top: calc(2% + env(safe-area-inset-top)); }
-  .greeting { top: calc(10% + env(safe-area-inset-top)); }
+  .greeting { top: calc(max(10%, 67px) + env(safe-area-inset-top)); }
   h1 { font-size: min(12.2vw, 7vh); }
   .dedication { font-size: clamp(13px, 3.5vw, 16px); gap: 13px; letter-spacing: .18em; margin-top: 10px; }
   .dedication span { width: 9vw; }
@@ -279,6 +318,7 @@ small { color: var(--soft); display: block; margin: 10px 0 24px; }
 }
 #lock label { font-size: 16px; color: var(--text); letter-spacing: .24em; cursor: text; }
 .code { position: relative; width: 230px; height: 48px; }
+.code::before { content: ""; position: absolute; top: 50%; height: 1px; width: 100%; background: var(--rule); }
 #pin {
   position: absolute; inset: 0; z-index: 1;
   width: 100%; height: 100%; font: 20px serif;
@@ -289,9 +329,11 @@ small { color: var(--soft); display: block; margin: 10px 0 24px; }
 #pin:focus-visible { outline: 1px solid var(--gold); outline-offset: 5px; }
 .slots { display: flex; align-items: center; justify-content: space-between; height: 100%; }
 .slots i {
+  position: relative;
   height: 100%; width: 45px; display: grid; place-content: center;
-  border: 1px solid rgb(255 223 160 / 40%); border-radius: 6px; background: rgb(7 19 46 / 68%);
+  border: 1px solid rgb(255 223 160 / 40%); border-radius: 6px; background: #07132e;
 }
+.slots i.filled { background: radial-gradient(ellipse, #443545, #091531); border-color: var(--gold); }
 .slots i.filled::after {
   content: ""; width: 13px; height: 13px; background: var(--pearl);
   transform: rotate(45deg); border-radius: 3px; box-shadow: 0 0 16px #ffc7559c;

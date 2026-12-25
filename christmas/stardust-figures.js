@@ -57,7 +57,11 @@ export function makeFigures(ctx) {
     ctx.globalAlpha=opacity*.94*(1-spread)**3;
     ctx.drawImage(mask,0,0);
     ctx.globalCompositeOperation="lighter";
-    for (const p of grains) {
+    // Smaller, distant figures don't need several points per display pixel.
+    const stride=size<66 ? 3 : size<105 ? 2 : 1;
+    const density=Math.sqrt(stride);
+    for (let index=0;index<grains.length;index+=stride) {
+      const p=grains[index];
       const i=p.i;
       if (pixels[i+3]<55 || pixels[i]<102) continue;
       const r=pixels[i], g=pixels[i+1], b=pixels[i+2];
@@ -67,7 +71,7 @@ export function makeFigures(ctx) {
       const twinkle=.5+.5*Math.sin(p.phase+time*(2+5*p.weight));
       const x=p.x+p.vx*spread+.23*Math.cos(p.phase+time*3);
       const y=p.y+p.vy*spread+.23*Math.sin(p.phase+time*3);
-      const radius=1+p.weight**2*1.12+.48*twinkle+(edge ? .65 : 0);
+      const radius=(1+p.weight**2*1.12+.48*twinkle+(edge ? .65 : 0))*density;
       ctx.globalAlpha=opacity*(pixels[i+3]/255)*Math.min(1,.18+.43*twinkle+.25*p.weight+(edge ? .6 : 0));
       ctx.drawImage(sprites[tone],x-radius,y-radius,radius*2,radius*2);
       if (p.flare && twinkle>.45) {
